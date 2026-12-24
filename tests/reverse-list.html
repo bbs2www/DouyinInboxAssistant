@@ -1,0 +1,81 @@
+<!doctype html><meta charset="utf-8"><style>.messageMessageListlist{display:flex;flex-direction:column-reverse;width:460px}.messageMessageBoxcontentBox{display:flex;gap:8px}.out .messageMessageBoxcontentBox{flex-direction:row-reverse}[data-apm-action]{width:32px;height:32px}</style>
+<div id="imSaasContainerId"><b class="StackLayoutStackChatHeadertitle">测试</b><div class="messageMessageListlist"></div><div class="messageMsgInputinputRow"><div contenteditable="true" data-placeholder="发送消息">&#8203;</div><svg class="e2e-send-msg-btn" width="32" height="32"></svg></div></div><pre id="result">RUNNING</pre>
+<script>
+let panel,toggle,calls=0,id=0;
+const attach=Element.prototype.attachShadow;
+Element.prototype.attachShadow=function(options){return panel=attach.call(this,options)};
+window.chrome.runtime={onMessage:{addListener(fn){toggle=fn}},async sendMessage(m){
+  calls++;if(!m.parts[0].text.endsWith(calls===1?'新来信':'下一问'))throw Error('来信顺序错误');
+  return {reply:calls===1?(location.search==='?multiline'?'第一段\n\n第二段':'测试回复'):'第二次回复'};
+}};
+const list=document.querySelector('.messageMessageListlist'),editor=document.querySelector('[contenteditable]');
+if(location.search==='?multiline')editor.addEventListener('input',()=>{
+  const paragraphs=editor.innerText.replace(/\u200b/g,'').trim().split(/\n+/);
+  editor.replaceChildren(...paragraphs.map(text=>{
+    const line=document.createElement('div');line.textContent=text||'\u200b';return line;
+  }));
+});
+function appendMessage(text,outgoing){
+  const row=document.createElement('div');row.dataset.messageServerId=String(++id);
+  if(outgoing)row.className='out';
+  row.innerHTML='<div class="messageMessageBoxcontentBox"><span data-apm-action="个人页卡片"></span><span data-e2e="msg-item-content"></span></div>';
+  if(outgoing){
+    row.firstChild.classList.add('messageMessageBoxisFromMe');
+    row.firstChild.firstChild.style.display='none';
+  }
+  row.lastChild.lastChild.textContent=text;list.prepend(row);
+}
+appendMessage('旧来信',false);
+document.querySelector('svg').onclick=()=>{
+  appendMessage(editor.innerText.replace(/\u200b/g,''),true);editor.textContent='';
+  if(calls===1 && location.search==='?inbox')appendMessage('下一问',false);
+};
+</script><script src="../inbox.js"></script><script>
+(async()=>{
+  const field=id=>panel.getElementById(id);
+  toggle({type:'show'});
+  if(['?inbox','?unread','?return'].includes(location.search)){
+    Object.defineProperty(navigator,'locks',{value:{request:async(name,options,callback)=>callback({name})}});
+    const row=document.createElement('div');row.dataset.e2e='conversation-item';
+    row.innerHTML='<span class="conversationConversationItemtitle">测试乙</span><span class="ConversationItemHinttextBox">上一条</span><span class="ConversationItemTagNextToTitletimeStr">刚刚</span>';
+    const container=document.querySelector('#imSaasContainerId');
+    container.prepend(row);
+    const chatNodes=[...container.children].filter(n=>n!==row);
+    const setChatVisible=shown=>chatNodes.forEach(n=>n.style.display=shown?'':'none');
+    if(location.search==='?return'){
+      const back=document.createElement('button');back.setAttribute('aria-label','返回');back.textContent='←';back.style.cssText='width:24px;height:24px;margin-right:6px';
+      const titleNode=document.querySelector('.StackLayoutStackChatHeadertitle');
+      const header=document.createElement('div');header.style.cssText='display:flex;align-items:center';
+      titleNode.replaceWith(header);header.append(back,titleNode);
+      chatNodes[0]=header;
+      setChatVisible(false);
+      back.onclick=()=>{
+        setChatVisible(false);row.style.display='';
+        row.querySelector('.ConversationItemHinttextBox').textContent=calls===1?'测试回复':'第二次回复';
+        if(calls===1)setTimeout(()=>{
+          row.querySelector('.ConversationItemHinttextBox').textContent='下一问';
+          const badge=document.createElement('span');badge.className='semi-badge-count';badge.textContent='1';row.append(badge);
+        },600);
+      };
+    }
+    row.querySelector('.ConversationItemHinttextBox').onpointerdown=()=>{
+      if(location.search==='?return'){row.style.display='none';row.querySelector('.semi-badge-count')?.remove();setChatVisible(true);}
+      document.querySelector('.StackLayoutStackChatHeadertitle').textContent='测试乙';
+      list.replaceChildren();appendMessage(calls===1?'下一问':'新来信',false);
+    };
+    if(location.search==='?unread'){
+      row.querySelector('.ConversationItemHinttextBox').textContent='新来信';
+      const badge=document.createElement('span');badge.className='semi-badge-count';badge.textContent='1';row.append(badge);
+    }
+    await field('inbox').onclick();row.querySelector('.ConversationItemHinttextBox').textContent='新来信';
+  } else {
+    field('bind').click();field('mode').value='auto';field('mode').onchange();appendMessage('新来信',false);
+  }
+  await new Promise(resolve=>setTimeout(resolve,location.search==='?return'?11000:7500));
+  const followup=['?inbox','?return'].includes(location.search);
+  const expected=followup?'第二次回复':location.search==='?multiline'?'第一段 第二段':'测试回复';
+  if(calls!==(followup?2:1)||!field('status').textContent.includes('已在会话')||list.firstChild.innerText.replace(/\s+/g,' ').trim()!==expected)throw Error(field('status').textContent);
+  if(location.search==='?return'&&document.querySelector('[data-e2e="conversation-item"]').style.display==='none')throw Error('未返回消息列表');
+  result.textContent='PASS';
+})().catch(e=>result.textContent='FAIL '+e.message);
+</script>

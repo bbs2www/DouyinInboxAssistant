@@ -1,0 +1,31 @@
+<!doctype html><meta charset=utf-8><style>#list{width:500px}.row{display:flex}.out{justify-content:end}</style>
+<b id="contact">测试联系人</b><div id="list"><div class="row"><span id="incoming">你好</span></div><div class="row out"><span id="outgoing">你好呀</span></div></div><textarea id="editor"></textarea><button id="submitReply">发送</button><pre id="result">RUNNING</pre>
+<script>
+let panel,showPanel,calls=0;
+const original=Element.prototype.attachShadow;
+Element.prototype.attachShadow=function(options){return panel=original.call(this,options)};
+window.chrome.runtime={onMessage:{addListener(fn){showPanel=fn}},async sendMessage(message){
+  if(message.parts[0].text!=='周末出门吗')throw Error('模型输入错误');
+  calls++;return {reply:'一起去吧'};
+}};
+function appendMessage(text,out=false){
+  const row=document.createElement('div');row.className=out?'row out':'row';
+  row.append(document.createElement('span'));row.firstChild.textContent=text;list.append(row);
+}
+submitReply.onclick=()=>{appendMessage(editor.value,true);editor.value=''};
+</script><script src="../inbox.js"></script><script>
+(async()=>{
+  const field=id=>panel.getElementById(id),wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  showPanel({type:'show'});field('bind').click();
+  for(const node of [contact,incoming,outgoing,editor,submitReply])node.click();
+  if(!field('status').textContent.includes('已绑定'))throw Error(field('status').textContent);
+  field('mode').value='auto';field('mode').onchange();appendMessage('周末出门吗');
+  await wait(5000);
+  if(calls!==1||list.lastChild.innerText!=='一起去吧'||!field('status').textContent.includes('已在会话'))throw Error(field('status').textContent);
+  appendMessage('我来接手',true);await wait(1200);
+  if(field('mode').value!=='off')throw Error('人工接管失败');
+  contact.textContent='另一位';await wait(1200);
+  if(!field('status').textContent.includes('重新绑定'))throw Error('切换会话失败');
+  result.textContent='PASS';
+})().catch(e=>result.textContent='FAIL '+e.message);
+</script>
